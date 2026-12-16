@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bd_course}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      BD_APP_PASSWORD: ${BD_APP_PASSWORD:-bd_app_password}
+      APPLY_SCALE: ${APPLY_SCALE:-1}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - .:/repo:ro
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-bd_course}"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+  webapp:
+    build:
+      context: .
+      dockerfile: webapp/Dockerfile
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-bd_course}
+      PGUSER: bd_app
+      PGPASSWORD: ${BD_APP_PASSWORD:-bd_app_password}
+      SESSION_SECRET: ${SESSION_SECRET:-change-me-in-production}
+      APP_HOST: 0.0.0.0
+      APP_PORT: 5000
+      APP_DEBUG: "false"
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
