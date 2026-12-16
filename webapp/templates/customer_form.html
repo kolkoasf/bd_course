@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" class="form-card">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <div class="form-row">
+    <label>Имя<input name="first_name" maxlength="100" required value="{{ request.form.get('first_name', customer.first_name if customer else '') }}"></label>
+    <label>Фамилия<input name="last_name" maxlength="100" value="{{ request.form.get('last_name', customer.last_name if customer else '') }}"></label>
+    <label>Отчество<input name="middle_name" maxlength="100" value="{{ request.form.get('middle_name', customer.middle_name if customer else '') }}"></label>
+  </div>
+  <div class="form-row">
+    <label>Email<input name="email" type="email" maxlength="100" required value="{{ request.form.get('email', customer.email if customer else '') }}"></label>
+    <label>Телефон<input name="phone" maxlength="50" required value="{{ request.form.get('phone', customer.phone if customer else '') }}"></label>
+  </div>
+  <label>Адрес<input name="saved_address" maxlength="500" value="{{ request.form.get('saved_address', customer.saved_address if customer else '') }}"></label>
+  <label>{% if customer %}Новый пароль (оставьте пустым, чтобы не менять){% else %}Пароль (не менее 10 символов){% endif %}
+    <input name="password" type="password" minlength="10" {% if not customer %}required{% endif %} autocomplete="new-password">
+  </label>
+  <div class="form-actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('customers') }}">Отмена</a></div>
+</form>
+{% endblock %}

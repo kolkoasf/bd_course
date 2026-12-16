@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" class="form-card">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <label>Название<input name="name" maxlength="100" required value="{{ request.form.get('name', product.name if product else '') }}"></label>
+  <label>Категория<select name="category_id" required>{% for category in categories %}
+    <option value="{{ category.category_id }}" {% if request.form.get('category_id', product.fk_category if product else '')|string == category.category_id|string %}selected{% endif %}>{{ category.name }}</option>
+  {% endfor %}</select></label>
+  <label>Бренд<select name="brand_id" required>{% for brand in brands %}
+    <option value="{{ brand.brand_id }}" {% if request.form.get('brand_id', product.fk_brand if product else '')|string == brand.brand_id|string %}selected{% endif %}>{{ brand.name }}</option>
+  {% endfor %}</select></label>
+  <label>Описание<textarea name="description" rows="4">{{ request.form.get('description', product.description if product else '') }}</textarea></label>
+  <div class="form-actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('products') }}">Отмена</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toolbar">
+  <form method="get" class="filters">
+    <input name="q" value="{{ request.args.get('q', '') }}" placeholder="Номер заказа или email">
+    <select name="status"><option value="">Все статусы</option>{% for status in ('pending','paid','shipped','delivered','cancelled') %}
+      <option value="{{ status }}" {% if selected_status == status %}selected{% endif %}>{{ status }}</option>
+    {% endfor %}</select><button>Фильтр</button>
+  </form>
+  <a class="button" href="{{ url_for('checkout') }}">Оформить заказ</a>
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Заказ</th><th>Покупатель</th><th>Создан</th><th>Статус</th><th>Оплата</th><th>Сумма</th></tr></thead>
+  <tbody>{% for row in rows %}
+    <tr><td><a href="{{ url_for('order_detail', order_id=row.order_id) }}">№{{ row.order_id }}</a></td>
+      <td>{{ row.first_name }} {{ row.last_name or '' }}<br><span class="muted">{{ row.email }}</span></td>
+      <td>{{ row.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td><span class="badge">{{ row.status }}</span></td>
+      <td>{{ row.payment_status }}</td><td>{{ "%.2f"|format(row.total_amount) }} ₽</td>
+    </tr>
+  {% else %}<tr><td colspan="6" class="muted">Заказы не найдены.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "_pagination.html" %}
+{% endblock %}

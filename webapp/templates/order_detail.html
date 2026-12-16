@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <div class="section-title"><h2>Заказ №{{ order.order_id }}</h2><span class="badge">{{ order.status }}</span></div>
+  <div class="detail-grid">
+    <p><strong>Покупатель:</strong> {{ order.first_name }} {{ order.last_name or '' }} ({{ order.email }})</p>
+    <p><strong>Телефон:</strong> {{ order.customer_phone }}</p>
+    <p><strong>Создан:</strong> {{ order.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+    <p><strong>Оплата:</strong> {{ order.payment_status }} / {{ order.payment_method or '—' }}</p>
+    <p><strong>Доставка:</strong> {{ order.delivery_service }}</p>
+    <p><strong>Адрес:</strong> {{ order.shipping_address }}</p>
+    <p><strong>Срок резерва:</strong> {{ order.reservation_expires_at.strftime('%d.%m.%Y %H:%M') if order.reservation_expires_at else '—' }}</p>
+    <p><strong>Трек-номер:</strong> {{ order.tracking_number or '—' }}</p>
+    <p><strong>Итого:</strong> {{ "%.2f"|format(order.total_amount) }} ₽</p>
+  </div>
+  <div class="actions">
+    {% if order.status == 'pending' %}<form method="post" action="{{ url_for('order_pay', order_id=order.order_id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button>Отметить оплату</button></form>{% endif %}
+    {% if order.status == 'paid' %}<form method="post" action="{{ url_for('order_ship', order_id=order.order_id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button>Отгрузить</button></form>{% endif %}
+    {% if order.status == 'shipped' %}<form method="post" action="{{ url_for('order_deliver', order_id=order.order_id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button>Отметить доставку</button></form>{% endif %}
+    {% if order.status in ('pending', 'paid') %}<form method="post" action="{{ url_for('order_cancel', order_id=order.order_id) }}" onsubmit="return confirm('Отменить заказ и освободить резерв?')"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="danger-button">Отменить заказ</button></form>{% endif %}
+  </div>
+</section>
+<section class="panel">
+  <h2>Состав заказа</h2>
+  <div class="table-wrap"><table><thead><tr><th>Товар</th><th>Вариант</th><th>Количество</th><th>Цена</th><th>Сумма</th></tr></thead>
+    <tbody>{% for item in items %}<tr><td>{{ item.product_name }}</td><td>{{ item.sku }} · {{ item.size }} / {{ item.color }}</td>
+      <td>{{ item.quantity }}</td><td>{{ "%.2f"|format(item.price_at_purchase) }} ₽</td><td>{{ "%.2f"|format(item.quantity * item.price_at_purchase) }} ₽</td></tr>{% endfor %}
+    {% if not items %}<tr><td colspan="5" class="muted">Позиции не найдены.</td></tr>{% endif %}</tbody>
+  </table></div>
+</section>
+<section class="panel">
+  <h2>История статусов</h2>
+  <ul class="timeline">{% for entry in history %}<li><span class="badge">{{ entry.status }}</span> {{ entry.changed_at.strftime('%d.%m.%Y %H:%M:%S') }}</li>{% else %}<li class="muted">История пуста.</li>{% endfor %}</ul>
+</section>
+<section class="panel">
+  <h2>Возвраты</h2>
+  {% if order.status == 'delivered' and items %}
+  <form method="post" action="{{ url_for('return_create', order_id=order.order_id) }}" class="filters">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <select name="variant_id" required>{% for item in items %}<option value="{{ item.fk_variant }}">{{ item.product_name }} · {{ item.sku }}</option>{% endfor %}</select>
+    <input type="number" name="quantity" min="1" value="1" required>
+    <input name="reason" placeholder="Причина возврата">
+    <button>Создать заявку</button>
+  </form>
+  {% endif %}
+  <div class="table-wrap"><table><thead><tr><th>Товар</th><th>Количество</th><th>Статус</th><th>Создан</th><th></th></tr></thead>
+    <tbody>{% for item in returns %}<tr><td>{{ item.product_name }} · {{ item.sku }}</td><td>{{ item.quantity }}</td><td>{{ item.status }}</td><td>{{ item.created_at.strftime('%d.%m.%Y') }}</td><td>
+      {% if item.status == 'requested' %}<form method="post" action="{{ url_for('return_progress', return_id=item.return_id, action='approve') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button>Одобрить</button></form>{% endif %}
+      {% if item.status == 'approved' %}<form method="post" action="{{ url_for('return_progress', return_id=item.return_id, action='receive') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button>Отметить получение</button></form>{% endif %}
+      {% if item.status == 'received' %}<form method="post" action="{{ url_for('return_progress', return_id=item.return_id, action='complete') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button>Завершить и вернуть на склад</button></form>{% endif %}
+    </td></tr>{% else %}<tr><td colspan="5" class="muted">Возвратов нет.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<p><a href="{{ url_for('orders') }}">← К списку заказов</a></p>
+{% endblock %}

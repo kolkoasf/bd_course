@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light;
+  --ink: #1d2939;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --paper: #ffffff;
+  --background: #f5f7fa;
+  --accent: #2457a7;
+  --accent-dark: #19427f;
+  --danger: #b42318;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--ink); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px max(24px, calc((100% - 1180px)/2)); background: #142b4a; color: white; }
+.brand { color: white; font-size: 19px; font-weight: 700; white-space: nowrap; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 18px; }
+.topbar nav a { color: #e5edfa; }
+.container { width: min(1180px, calc(100% - 36px)); margin: 28px auto; }
+h1 { margin: 0 0 22px; font-size: 28px; }
+h2 { margin: 0 0 16px; font-size: 20px; }
+.footer { padding: 12px 0 28px; color: var(--muted); font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+.card, .panel, .form-card { padding: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+.card { display: flex; flex-direction: column; gap: 8px; }
+.card span, .muted { color: var(--muted); }
+.card strong { font-size: 30px; }
+.panel { margin: 18px 0; }
+.section-title, .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 18px; }
+.section-title h2, .section-title p { margin: 0; }
+.toolbar { align-items: flex-start; }
+.filters, .actions, .form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+input, select, textarea, button, .button { min-height: 38px; padding: 8px 11px; border: 1px solid #cfd5df; border-radius: 6px; background: white; color: var(--ink); font: inherit; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #aec8f1; border-color: var(--accent); }
+button, .button { display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: white; border-color: var(--accent); cursor: pointer; }
+button:hover, .button:hover { background: var(--accent-dark); color: white; text-decoration: none; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.secondary { background: #eef2f7; border-color: var(--line); color: var(--ink); }
+.danger, .danger-button { color: var(--danger); }
+.danger-button { background: #fff; border-color: #f0b5b0; }
+.link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--accent); }
+.link:hover { background: transparent; text-decoration: underline; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 11px 13px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+th { background: #f8fafc; color: #475467; font-size: 13px; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+.actions { gap: 12px; }
+.actions form { display: inline-flex; }
+.badge { display: inline-block; padding: 3px 8px; border-radius: 20px; background: #eef2f7; font-size: 12px; }
+.form-card { max-width: 760px; display: grid; gap: 16px; }
+.form-card label { display: grid; gap: 6px; font-weight: 600; }
+.form-card input, .form-card select, .form-card textarea { width: 100%; font-weight: 400; }
+.form-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.form-actions { margin-top: 4px; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
+.detail-grid p { margin: 6px 0; }
+.timeline { display: grid; gap: 10px; padding-left: 18px; }
+.pagination { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 18px 0; color: var(--muted); }
+.notice { margin: 10px 0; padding: 11px 14px; border-radius: 6px; background: #e8f5ec; }
+.notice-error { background: #fff0ef; color: var(--danger); }
+@media (max-width: 850px) {
+  .topbar { align-items: flex-start; flex-direction: column; }
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .toolbar { flex-direction: column; }
+}
+@media (max-width: 560px) {
+  .cards, .form-row, .detail-grid { grid-template-columns: 1fr; }
+  .topbar nav { gap: 10px; }
+  .container { width: calc(100% - 22px); margin-top: 18px; }
+  h1 { font-size: 24px; }
+}

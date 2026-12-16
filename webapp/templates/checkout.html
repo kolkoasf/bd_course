@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <p>Выберите покупателя и вариант товара. Приложение создаст/обновит активную корзину и оформит её через транзакционную функцию PostgreSQL.</p>
+  <form method="post" class="form-card">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label>Покупатель<select name="consumer_id" required>{% for customer in consumers %}
+      <option value="{{ customer.consumer_id }}" {% if request.form.get('consumer_id')|int == customer.consumer_id %}selected{% endif %}>{{ customer.last_name or '' }} {{ customer.first_name }} · {{ customer.email }}</option>
+    {% endfor %}</select></label>
+    <label>Вариант и доступный остаток<select name="variant_id" required>{% for variant in variants %}
+      <option value="{{ variant.variant_id }}" {% if request.form.get('variant_id')|int == variant.variant_id %}selected{% endif %}>{{ variant.product_name }} · {{ variant.sku }} · {{ variant.size }}/{{ variant.color }} · {{ "%.2f"|format(variant.price) }} ₽ · доступно {{ variant.available }}</option>
+    {% endfor %}</select></label>
+    <div class="form-row">
+      <label>Количество<input type="number" name="quantity" min="1" value="{{ request.form.get('quantity', '1') }}" required></label>
+      <label>Служба доставки<select name="delivery_service_id" required>{% for service in services %}
+        <option value="{{ service.service_id }}">{{ service.name }}</option>
+      {% endfor %}</select></label>
+    </div>
+    <div class="form-row">
+      <label>Способ оплаты<select name="payment_method">{% for method in payment_methods %}<option value="{{ method }}">{{ method }}</option>{% endfor %}</select></label>
+      <label>Адрес доставки<input name="shipping_address" maxlength="500" required></label>
+    </div>
+    <button {% if not consumers or not variants or not services %}disabled{% endif %}>Оформить заказ</button>
+    {% if not consumers or not variants or not services %}<p class="muted">Для оформления нужны покупатель, доступный вариант товара и служба доставки.</p>{% endif %}
+  </form>
+</section>
+{% endblock %}

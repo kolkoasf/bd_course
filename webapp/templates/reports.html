@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h2>Топ товаров по продажам за 90 дней</h2>
+  <div class="table-wrap"><table><thead><tr><th>Товар</th><th>Продано единиц</th><th>Выручка</th></tr></thead>
+    <tbody>{% for row in top_products %}<tr><td>{{ row.product_name }}</td><td>{{ row.units_sold }}</td><td>{{ "%.2f"|format(row.revenue) }} ₽</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">Данных о продажах за период нет.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="panel">
+  <h2>Покупатели без заказов</h2>
+  <div class="table-wrap"><table><thead><tr><th>Покупатель</th><th>Email</th><th>Регистрация</th></tr></thead>
+    <tbody>{% for row in customers_without_orders %}<tr><td>{{ row.first_name }} {{ row.last_name or '' }}</td><td>{{ row.email }}</td><td>{{ row.created_at.strftime('%d.%m.%Y') }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">Все покупатели уже имеют заказы или список пуст.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="panel">
+  <h2>Выручка по месяцам и категориям</h2>
+  <div class="table-wrap"><table><thead><tr><th>Месяц</th><th>Категория</th><th>Выручка</th></tr></thead>
+    <tbody>{% for row in monthly_revenue %}<tr><td>{{ row.month.strftime('%m.%Y') }}</td><td>{{ row.category }}</td><td>{{ "%.2f"|format(row.revenue) }} ₽</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">Данных о продажах пока нет.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

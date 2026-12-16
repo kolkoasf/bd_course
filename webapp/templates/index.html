@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="cards">
+  <div class="card"><span>Товары</span><strong>{{ stats.products }}</strong><a href="{{ url_for('products') }}">Открыть каталог</a></div>
+  <div class="card"><span>Покупатели</span><strong>{{ stats.customers }}</strong><a href="{{ url_for('customers') }}">Открыть список</a></div>
+  <div class="card"><span>Заказы</span><strong>{{ stats.orders }}</strong><a href="{{ url_for('orders') }}">Открыть заказы</a></div>
+  <div class="card"><span>Ожидают оплаты</span><strong>{{ stats.pending_orders }}</strong><a href="{{ url_for('orders', status='pending') }}">Проверить</a></div>
+</section>
+<section class="panel">
+  <div class="section-title"><h2>Последние заказы</h2><a href="{{ url_for('orders') }}">Все заказы →</a></div>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Номер</th><th>Покупатель</th><th>Дата</th><th>Статус</th><th>Сумма</th></tr></thead>
+    <tbody>{% for row in rows %}
+      <tr>
+        <td><a href="{{ url_for('order_detail', order_id=row.order_id) }}">№{{ row.order_id }}</a></td>
+        <td>{{ row.first_name }} {{ row.last_name or '' }}</td>
+        <td>{{ row.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+        <td><span class="badge">{{ row.status }}</span></td>
+        <td>{{ "%.2f"|format(row.total_amount) }} ₽</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Заказов пока нет.</p>{% endif %}
+</section>
+{% endblock %}

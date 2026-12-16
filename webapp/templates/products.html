@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toolbar">
+  <form method="get" class="filters">
+    <input name="q" value="{{ request.args.get('q', '') }}" placeholder="Название товара">
+    <select name="category"><option value="0">Все категории</option>{% for category in categories %}
+      <option value="{{ category.category_id }}" {% if request.args.get('category', '0')|int == category.category_id %}selected{% endif %}>{{ category.name }}</option>
+    {% endfor %}</select>
+    <select name="sort">
+      <option value="name" {% if sort == 'name' %}selected{% endif %}>По названию</option>
+      <option value="category" {% if sort == 'category' %}selected{% endif %}>По категории</option>
+      <option value="price" {% if sort == 'price' %}selected{% endif %}>По минимальной цене</option>
+      <option value="stock" {% if sort == 'stock' %}selected{% endif %}>По остатку</option>
+    </select>
+    <select name="direction"><option value="asc">По возрастанию</option><option value="desc" {% if request.args.get('direction') == 'desc' %}selected{% endif %}>По убыванию</option></select>
+    <button>Применить</button>
+  </form>
+  <a class="button" href="{{ url_for('product_new') }}">Добавить товар</a>
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Товар</th><th>Категория</th><th>Бренд</th><th>Варианты</th><th>Цена от</th><th>Доступно</th><th>Действия</th></tr></thead>
+  <tbody>{% for row in rows %}
+    <tr>
+      <td>{{ row.name }}</td><td>{{ row.category }}</td><td>{{ row.brand }}</td>
+      <td>{{ row.variants }}</td><td>{% if row.min_price is not none %}{{ "%.2f"|format(row.min_price) }} ₽{% else %}—{% endif %}</td>
+      <td>{{ row.available }}</td>
+      <td class="actions">
+        <a href="{{ url_for('variants', product_id=row.product_id) }}">Варианты</a>
+        <a href="{{ url_for('product_edit', product_id=row.product_id) }}">Изменить</a>
+        <form method="post" action="{{ url_for('product_delete', product_id=row.product_id) }}" onsubmit="return confirm('Удалить товар?')">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="link danger">Удалить</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}<tr><td colspan="7" class="muted">Товары не найдены.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "_pagination.html" %}
+{% endblock %}

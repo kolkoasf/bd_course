@@ -1,0 +1,7 @@
+{% if pagination.pages > 1 %}
+<nav class="pagination" aria-label="Страницы">
+  {% if prev_page_url %}<a href="{{ prev_page_url }}">← Назад</a>{% endif %}
+  <span>Страница {{ pagination.page }} из {{ pagination.pages }} · записей: {{ pagination.total }}</span>
+  {% if next_page_url %}<a href="{{ next_page_url }}">Далее →</a>{% endif %}
+</nav>
+{% endif %}

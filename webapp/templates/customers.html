@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toolbar">
+  <form method="get" class="filters"><input name="q" value="{{ request.args.get('q', '') }}" placeholder="Имя, фамилия или email"><button>Найти</button></form>
+  <a class="button" href="{{ url_for('customer_new') }}">Добавить покупателя</a>
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Покупатель</th><th>Email</th><th>Телефон</th><th>Регистрация</th><th>Действия</th></tr></thead>
+  <tbody>{% for row in rows %}
+    <tr><td>{{ row.first_name }} {{ row.last_name or '' }} {{ row.middle_name or '' }}</td><td>{{ row.email }}</td><td>{{ row.phone }}</td>
+      <td>{{ row.created_at.strftime('%d.%m.%Y') }}</td>
+      <td class="actions"><a href="{{ url_for('customer_edit', customer_id=row.consumer_id) }}">Изменить</a>
+        <form method="post" action="{{ url_for('customer_delete', customer_id=row.consumer_id) }}" onsubmit="return confirm('Удалить покупателя? Заказы могут запретить удаление.')">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="link danger">Удалить</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}<tr><td colspan="5" class="muted">Покупатели не найдены.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "_pagination.html" %}
+{% endblock %}

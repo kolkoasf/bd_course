@@ -202,6 +202,14 @@ def render_listing(
         "rows": rows,
         "pagination": page_info,
         "query_args": args,
+        "prev_page_url": (
+            url_for(request.endpoint, **args, page=page_info["page"] - 1, per_page=page_info["per_page"])
+            if page_info["page"] > 1 else None
+        ),
+        "next_page_url": (
+            url_for(request.endpoint, **args, page=page_info["page"] + 1, per_page=page_info["per_page"])
+            if page_info["page"] < page_info["pages"] else None
+        ),
     }
     if extra:
         context.update(extra)
