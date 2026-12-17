@@ -55,17 +55,17 @@ FROM generate_series(1, 4000) AS g;
 INSERT INTO carts (fk_consumer, created_at, updated_at, converted_at)
 SELECT
     CASE WHEN 1 + (g % 4050) <= 50 THEN 1 + (g % 4050) ELSE 1 + (g % 4050) + 10 END,
-    '2026-10-01 10:00:00+03'::timestamptz + (g * 13 || ' hours')::interval,
-    '2026-10-01 10:00:00+03'::timestamptz + (g * 13 || ' hours')::interval + interval '30 minutes',
-    '2026-10-01 10:00:00+03'::timestamptz + (g * 13 || ' hours')::interval + interval '2 hours'
+    NOW() - INTERVAL '365 days' + ((g * 13) % 8640) * INTERVAL '1 hour',
+    NOW() - INTERVAL '365 days' + ((g * 13) % 8640) * INTERVAL '1 hour' + INTERVAL '30 minutes',
+    NOW() - INTERVAL '365 days' + ((g * 13) % 8640) * INTERVAL '1 hour' + INTERVAL '2 hours'
 FROM generate_series(1, 10000) AS g
 WHERE (CASE WHEN 1 + (g % 4050) <= 50 THEN 1 + (g % 4050) ELSE 1 + (g % 4050) + 10 END) % 11 <> 0;
 
 INSERT INTO carts (fk_consumer, created_at, updated_at, converted_at)
 SELECT
     consumer_id,
-    '2026-11-01 10:00:00+03'::timestamptz + (consumer_id * 5 || ' hours')::interval,
-    '2026-11-01 10:00:00+03'::timestamptz + (consumer_id * 5 || ' hours')::interval + interval '30 minutes',
+    NOW() - INTERVAL '30 days' + ((consumer_id * 5) % 720) * INTERVAL '1 hour',
+    NOW() - INTERVAL '30 days' + ((consumer_id * 5) % 720) * INTERVAL '1 hour' + INTERVAL '30 minutes',
     NULL
 FROM consumers
 WHERE consumer_id BETWEEN 61 AND 4060
