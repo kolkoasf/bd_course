@@ -72,3 +72,6 @@ tbody tr:last-child td { border-bottom: 0; }
   .container { width: calc(100% - 22px); margin-top: 18px; }
   h1 { font-size: 24px; }
 }
+.report-buttons { display: grid; gap: 8px; margin-top: 12px; }
+.report-item { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.report-item .badge { font-size: 14px; padding: 5px 10px; white-space: normal; }

@@ -1,24 +1,69 @@
 {% extends "base.html" %}
 {% block content %}
+{% set report_titles = {
+    'q01': 'Каталог: товары, цены, остатки, рейтинг',
+    'q02': 'Карточка товара: варианты',
+    'q03': 'Покупатели без заказов',
+    'q04': 'Просроченные резервы заказов',
+    'q05': 'Топ-10 товаров по продажам за 90 дней',
+    'q06': 'Воронка корзина → заказ',
+    'q07': 'Возвраты по причинам',
+    'q08': 'Последние заказы покупателей и накопленная сумма',
+    'complex1': 'ABC-анализ товаров по выручке',
+    'complex2': 'Помесячная выручка по категориям',
+} %}
+
 <section class="panel">
-  <h2>Топ товаров по продажам за 90 дней</h2>
-  <div class="table-wrap"><table><thead><tr><th>Товар</th><th>Продано единиц</th><th>Выручка</th></tr></thead>
-    <tbody>{% for row in top_products %}<tr><td>{{ row.product_name }}</td><td>{{ row.units_sold }}</td><td>{{ "%.2f"|format(row.revenue) }} ₽</td></tr>
-    {% else %}<tr><td colspan="3" class="muted">Данных о продажах за период нет.</td></tr>{% endfor %}</tbody>
-  </table></div>
+  <h2>Доступные отчёты</h2>
+  <p class="muted">Выберите отчёт и нажмите «Запросить». Повторное нажатие перезапустит отчёт и покажет актуальные данные.</p>
+  <div class="report-buttons">
+    {% for qid, qtitle in report_titles.items() %}
+      {% if qid in query_ids %}
+        <div class="report-item">
+          <span class="badge">{{ qtitle }}</span>
+          <a class="button {% if selected_id == qid %}secondary{% endif %}"
+             href="{{ url_for('reports', run=qid) }}">
+            {% if selected_id == qid %}Обновить{% else %}Запросить{% endif %}
+          </a>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
 </section>
-<section class="panel">
-  <h2>Покупатели без заказов</h2>
-  <div class="table-wrap"><table><thead><tr><th>Покупатель</th><th>Email</th><th>Регистрация</th></tr></thead>
-    <tbody>{% for row in customers_without_orders %}<tr><td>{{ row.first_name }} {{ row.last_name or '' }}</td><td>{{ row.email }}</td><td>{{ row.created_at.strftime('%d.%m.%Y') }}</td></tr>
-    {% else %}<tr><td colspan="3" class="muted">Все покупатели уже имеют заказы или список пуст.</td></tr>{% endfor %}</tbody>
-  </table></div>
-</section>
-<section class="panel">
-  <h2>Выручка по месяцам и категориям</h2>
-  <div class="table-wrap"><table><thead><tr><th>Месяц</th><th>Категория</th><th>Выручка</th></tr></thead>
-    <tbody>{% for row in monthly_revenue %}<tr><td>{{ row.month.strftime('%m.%Y') }}</td><td>{{ row.category }}</td><td>{{ "%.2f"|format(row.revenue) }} ₽</td></tr>
-    {% else %}<tr><td colspan="3" class="muted">Данных о продажах пока нет.</td></tr>{% endfor %}</tbody>
-  </table></div>
-</section>
+
+{% if selected_id %}
+  <section class="panel">
+    <div class="section-title">
+      <h2>{{ report_titles.get(selected_id, selected_id) }}</h2>
+      <a class="button" href="{{ url_for('reports', run=selected_id) }}">Обновить</a>
+    </div>
+
+    {% if error %}
+      <div class="notice notice-error">Не удалось выполнить отчёт: {{ error }}</div>
+    {% elif result_rows %}
+      <p class="muted">
+        Строк: {{ total_rows }}{% if truncated %} (показано {{ result_rows|length }}){% endif %}
+      </p>
+      <div class="table-wrap" style="max-height: 600px; overflow-y: auto;">
+        <table>
+          <thead>
+            <tr>{% for col in result_columns %}<th>{{ col }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+            {% for row in result_rows %}
+              <tr>
+                {% for col in result_columns %}
+                  {% set v = row[col] %}
+                  <td>{% if v is none %}<span class="muted">—</span>{% else %}{{ v }}{% endif %}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">Отчёт выполнен, но не вернул строк.</p>
+    {% endif %}
+  </section>
+{% endif %}
 {% endblock %}

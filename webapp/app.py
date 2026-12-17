@@ -215,6 +215,30 @@ def render_listing(
         context.update(extra)
     return render_template(template, **context)
 
+REPORTS_DIR = os.path.join(os.path.dirname(__file__), "queries")
+REPORT_FILE_RE = re.compile(r"^(q\d+|complex\d*)\.sql$", re.IGNORECASE)
+MAX_REPORT_ROWS = 500
+
+
+def _load_report_queries() -> dict[str, str]:
+    queries: dict[str, str] = {}
+    if not os.path.isdir(REPORTS_DIR):
+        app.logger.warning("Report queries directory not found: %s", REPORTS_DIR)
+        return queries
+    for fname in sorted(os.listdir(REPORTS_DIR)):
+        if not REPORT_FILE_RE.match(fname):
+            continue
+        qid = fname[:-4]
+        try:
+            with open(os.path.join(REPORTS_DIR, fname), "r", encoding="utf-8") as handle:
+                queries[qid] = handle.read()
+        except OSError as error:
+            app.logger.warning("Cannot read report query %s: %s", fname, error)
+    return queries
+
+
+REPORT_QUERIES = _load_report_queries()
+
 
 @app.get("/")
 def index() -> str:
@@ -721,70 +745,117 @@ def order_detail(order_id: int) -> str:
 @app.route("/checkout", methods=["GET", "POST"])
 def checkout():
     db = get_db()
+
+    consumer_raw = request.form.get("consumer_id") if request.method == "POST" else request.args.get("consumer_id")
+
+    selected_consumer = None
+    if consumer_raw:
+        try:
+            selected_id = parse_positive_int(str(consumer_raw), "покупатель")
+            selected_consumer = db.execute(
+                """
+                SELECT consumer_id, first_name, last_name, email, phone, saved_address
+                FROM consumers
+                WHERE consumer_id = %s AND role = 'customer'
+                """,
+                (selected_id,),
+            ).fetchone()
+        except ValueError:
+            pass
+
+    current_cart_items = []
+    if selected_consumer is not None:
+        current_cart_items = db.execute(
+            """
+            SELECT ci.fk_variant, ci.quantity, pv.sku, pv.size, pv.color, pv.price,
+                   p.name AS product_name
+            FROM carts c
+            JOIN cart_items ci ON ci.fk_cart = c.cart_id
+            JOIN product_variants pv ON pv.variant_id = ci.fk_variant
+            JOIN products p ON p.product_id = pv.fk_product
+            WHERE c.fk_consumer = %s AND c.converted_at IS NULL
+            ORDER BY p.name, pv.size, pv.color
+            """,
+            (selected_consumer["consumer_id"],),
+        ).fetchall()
+
     if request.method == "POST":
         try:
-            consumer_id = parse_positive_int(request.form.get("consumer_id"), "покупатель")
-            variant_id = parse_positive_int(request.form.get("variant_id"), "вариант товара")
-            quantity = parse_positive_int(
-                request.form.get("quantity"), "количество", maximum=1_000_000
-            )
-            service_id = parse_positive_int(
-                request.form.get("delivery_service_id"), "служба доставки"
-            )
+            if selected_consumer is None:
+                raise ValueError("Выберите покупателя.")
+
+            raw_variant_ids = request.form.getlist("item_variant_id")
+            raw_quantities = request.form.getlist("item_quantity")
+            if len(raw_variant_ids) != len(raw_quantities):
+                raise ValueError("Некорректные данные формы.")
+
+            items: list[tuple[int, int]] = []
+            for raw_variant, raw_quantity in zip(raw_variant_ids, raw_quantities):
+                raw_variant = (raw_variant or "").strip()
+                raw_quantity = (raw_quantity or "").strip()
+                if not raw_variant:
+                    continue
+                if not raw_quantity:
+                    raise ValueError("Укажите количество в каждой строке.")
+                variant_id = parse_positive_int(raw_variant, "вариант товара")
+                quantity = parse_positive_int(raw_quantity, "количество", maximum=1_000_000)
+                items.append((variant_id, quantity))
+
+            if not items and not current_cart_items:
+                raise ValueError("Добавьте хотя бы одну позицию в заказ.")
+
+            service_id = parse_positive_int(request.form.get("delivery_service_id"), "служба доставки")
             address = form_text("shipping_address", "адрес доставки", max_length=500)
             payment_method = form_text("payment_method", "способ оплаты")
             if payment_method not in PAYMENT_METHODS:
                 raise ValueError("Выбран неизвестный способ оплаты.")
+
             with db.transaction():
                 cart = db.execute(
-                    """
-                    SELECT cart_id FROM carts
-                    WHERE fk_consumer = %s AND converted_at IS NULL
-                    FOR UPDATE
-                    """,
-                    (consumer_id,),
+                    "SELECT cart_id FROM carts WHERE fk_consumer = %s AND converted_at IS NULL FOR UPDATE",
+                    (selected_consumer["consumer_id"],),
                 ).fetchone()
                 if cart is None:
                     cart = db.execute(
                         "INSERT INTO carts (fk_consumer) VALUES (%s) RETURNING cart_id",
-                        (consumer_id,),
+                        (selected_consumer["consumer_id"],),
                     ).fetchone()
-                db.execute(
-                    """
-                    INSERT INTO cart_items (fk_cart, fk_variant, quantity)
-                    VALUES (%s, %s, %s)
-                    ON CONFLICT (fk_cart, fk_variant)
-                    DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity
-                    """,
-                    (cart["cart_id"], variant_id, quantity),
-                )
-                consumer = db.execute(
-                    "SELECT email, phone FROM consumers WHERE consumer_id = %s",
-                    (consumer_id,),
-                ).fetchone()
-                if consumer is None:
-                    raise ValueError("Покупатель не найден.")
+                for variant_id, quantity in items:
+                    db.execute(
+                        """
+                        INSERT INTO cart_items (fk_cart, fk_variant, quantity)
+                        VALUES (%s, %s, %s)
+                        ON CONFLICT (fk_cart, fk_variant)
+                        DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity
+                        """,
+                        (cart["cart_id"], variant_id, quantity),
+                    )
                 order_id = db.execute(
-                    """
-                    SELECT create_order_from_cart(%s, %s, %s, %s, %s, %s) AS order_id
-                    """,
+                    "SELECT create_order_from_cart(%s, %s, %s, %s, %s, %s) AS order_id",
                     (
-                        consumer_id,
+                        selected_consumer["consumer_id"],
                         service_id,
                         address,
-                        consumer["phone"],
-                        consumer["email"],
+                        selected_consumer["phone"],
+                        selected_consumer["email"],
                         payment_method,
                     ),
                 ).fetchone()["order_id"]
+
             flash(f"Заказ №{order_id} оформлен; остаток зарезервирован на 30 минут.", "success")
             return redirect(url_for("order_detail", order_id=order_id))
         except ValueError as error:
             flash(str(error), "error")
+        except psycopg.Error as error:
+            app.logger.exception("Checkout database error", exc_info=error)
+            first_line = str(error).splitlines()[0] if str(error) else "ошибка БД"
+            flash(f"Операция отклонена базой данных: {first_line}", "error")
+
     consumers = db.execute(
         """
         SELECT consumer_id, first_name, last_name, email, phone, saved_address
-        FROM consumers WHERE role = 'customer' ORDER BY last_name, first_name
+        FROM consumers WHERE role = 'customer'
+        ORDER BY last_name, first_name
         """
     ).fetchall()
     variants_list = db.execute(
@@ -797,9 +868,19 @@ def checkout():
         ORDER BY p.name, pv.size, pv.color
         """
     ).fetchall()
-    services = db.execute(
-        "SELECT service_id, name FROM delivery_services ORDER BY name"
-    ).fetchall()
+    services = db.execute("SELECT service_id, name FROM delivery_services ORDER BY name").fetchall()
+
+    if request.method == "POST":
+        raw_ids = request.form.getlist("item_variant_id")
+        raw_qtys = request.form.getlist("item_quantity")
+        form_items = list(zip(raw_ids, raw_qtys))
+    else:
+        form_items = []
+
+    require_new_items = not current_cart_items
+    if require_new_items and not form_items:
+        form_items = [("", "1")]
+
     return render_template(
         "checkout.html",
         title="Оформить заказ",
@@ -807,6 +888,10 @@ def checkout():
         variants=variants_list,
         services=services,
         payment_methods=PAYMENT_METHODS,
+        selected_consumer=selected_consumer,
+        current_cart_items=current_cart_items,
+        form_items=form_items,
+        require_new_items=require_new_items,
     )
 
 
@@ -934,59 +1019,49 @@ def return_progress(return_id: int, action: str):
 
 
 @app.get("/reports")
-def reports() -> str:
+def reports():
     db = get_db()
-    top_products = db.execute(
-        """
-        SELECT p.product_id, p.name AS product_name,
-               SUM(oi.quantity) AS units_sold,
-               SUM(oi.quantity * oi.price_at_purchase) AS revenue
-        FROM order_items oi
-        JOIN orders o ON o.order_id = oi.fk_order
-        JOIN product_variants pv ON pv.variant_id = oi.fk_variant
-        JOIN products p ON p.product_id = pv.fk_product
-        WHERE o.created_at >= CURRENT_TIMESTAMP - INTERVAL '90 days'
-          AND o.status IN ('paid', 'shipped', 'delivered')
-        GROUP BY p.product_id, p.name
-        HAVING SUM(oi.quantity) >= 2
-        ORDER BY revenue DESC
-        LIMIT 10
-        """
-    ).fetchall()
-    customers_without_orders = db.execute(
-        """
-        SELECT c.consumer_id, c.first_name, c.last_name, c.email, c.created_at
-        FROM consumers c
-        WHERE c.role = 'customer'
-          AND NOT EXISTS (
-              SELECT 1 FROM orders o WHERE o.fk_consumer = c.consumer_id
-          )
-        ORDER BY c.created_at DESC
-        LIMIT 20
-        """
-    ).fetchall()
-    monthly_revenue = db.execute(
-        """
-        SELECT date_trunc('month', o.created_at)::date AS month,
-               c.name AS category,
-               SUM(oi.quantity * oi.price_at_purchase) AS revenue
-        FROM orders o
-        JOIN order_items oi ON oi.fk_order = o.order_id
-        JOIN product_variants pv ON pv.variant_id = oi.fk_variant
-        JOIN products p ON p.product_id = pv.fk_product
-        JOIN categories c ON c.category_id = p.fk_category
-        WHERE o.status IN ('paid', 'shipped', 'delivered')
-        GROUP BY 1, 2
-        ORDER BY month DESC, revenue DESC
-        LIMIT 30
-        """
-    ).fetchall()
+    query_ids = list(REPORT_QUERIES.keys())
+    selected_id = request.args.get("run")
+
+    result_columns: list[str] = []
+    result_rows: list[dict[str, Any]] = []
+    total_rows = 0
+    truncated = False
+    error: str | None = None
+    ran = False
+
+    if selected_id:
+        sql = REPORT_QUERIES.get(selected_id)
+        if sql is None:
+            error = "Отчёт не найден."
+        else:
+            ran = True
+            try:
+                cur = db.execute(sql)
+                fetched = cur.fetchall()
+                result_columns = [col.name for col in cur.description] if cur.description else []
+                total_rows = len(fetched)
+                if total_rows > MAX_REPORT_ROWS:
+                    result_rows = fetched[:MAX_REPORT_ROWS]
+                    truncated = True
+                else:
+                    result_rows = fetched
+            except psycopg.Error as error_obj:
+                app.logger.exception("Report query %s failed", selected_id, exc_info=error_obj)
+                first_line = str(error_obj).splitlines()[0] if str(error_obj) else "ошибка БД"
+                error = first_line
+
     return render_template(
         "reports.html",
         title="Отчёты",
-        top_products=top_products,
-        customers_without_orders=customers_without_orders,
-        monthly_revenue=monthly_revenue,
+        query_ids=query_ids,
+        selected_id=selected_id if ran else None,
+        result_columns=result_columns,
+        result_rows=result_rows,
+        total_rows=total_rows,
+        truncated=truncated,
+        error=error,
     )
 
 

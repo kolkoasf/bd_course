@@ -1,27 +1,153 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="panel">
-  <p>Выберите покупателя и вариант товара. Приложение создаст/обновит активную корзину и оформит её через транзакционную функцию PostgreSQL.</p>
-  <form method="post" class="form-card">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-    <label>Покупатель<select name="consumer_id" required>{% for customer in consumers %}
-      <option value="{{ customer.consumer_id }}" {% if request.form.get('consumer_id')|int == customer.consumer_id %}selected{% endif %}>{{ customer.last_name or '' }} {{ customer.first_name }} · {{ customer.email }}</option>
-    {% endfor %}</select></label>
-    <label>Вариант и доступный остаток<select name="variant_id" required>{% for variant in variants %}
-      <option value="{{ variant.variant_id }}" {% if request.form.get('variant_id')|int == variant.variant_id %}selected{% endif %}>{{ variant.product_name }} · {{ variant.sku }} · {{ variant.size }}/{{ variant.color }} · {{ "%.2f"|format(variant.price) }} ₽ · доступно {{ variant.available }}</option>
-    {% endfor %}</select></label>
-    <div class="form-row">
-      <label>Количество<input type="number" name="quantity" min="1" value="{{ request.form.get('quantity', '1') }}" required></label>
-      <label>Служба доставки<select name="delivery_service_id" required>{% for service in services %}
-        <option value="{{ service.service_id }}">{{ service.name }}</option>
-      {% endfor %}</select></label>
-    </div>
-    <div class="form-row">
-      <label>Способ оплаты<select name="payment_method">{% for method in payment_methods %}<option value="{{ method }}">{{ method }}</option>{% endfor %}</select></label>
-      <label>Адрес доставки<input name="shipping_address" maxlength="500" required></label>
-    </div>
-    <button {% if not consumers or not variants or not services %}disabled{% endif %}>Оформить заказ</button>
-    {% if not consumers or not variants or not services %}<p class="muted">Для оформления нужны покупатель, доступный вариант товара и служба доставки.</p>{% endif %}
+  <h2>Шаг 1. Покупатель</h2>
+  <form method="get" action="{{ url_for('checkout') }}" class="filters">
+    <input type="text" id="consumer-filter" placeholder="Поиск: фамилия, имя, email">
+    <select name="consumer_id" id="consumer-select" data-checkout-url="{{ url_for('checkout') }}">
+      <option value="">— выберите покупателя —</option>
+      {% for customer in consumers %}
+        <option value="{{ customer.consumer_id }}"
+                data-search="{{ ((customer.last_name or '') ~ ' ' ~ customer.first_name ~ ' ' ~ customer.email)|lower }}"
+                {% if selected_consumer and selected_consumer.consumer_id == customer.consumer_id %}selected{% endif %}>
+          {{ customer.last_name or '' }} {{ customer.first_name }} · {{ customer.email }}
+        </option>
+      {% endfor %}
+    </select>
+    <noscript><button>Показать</button></noscript>
   </form>
+
+  <script>
+    const consumerFilter = document.getElementById('consumer-filter');
+    const consumerSelect = document.getElementById('consumer-select');
+
+    consumerFilter.addEventListener('input', () => {
+      const needle = consumerFilter.value.toLowerCase();
+      for (const opt of consumerSelect.options) {
+        if (!opt.value) continue;
+        opt.hidden = needle.length > 0 && !opt.dataset.search.includes(needle);
+      }
+    });
+
+    consumerSelect.addEventListener('change', () => {
+      if (consumerSelect.value) {
+        window.location.href = consumerSelect.dataset.checkoutUrl
+          + '?consumer_id=' + encodeURIComponent(consumerSelect.value);
+      }
+    });
+  </script>
+
+  {% if selected_consumer %}
+    <div style="margin-top: 18px">
+      <p><strong>{{ selected_consumer.first_name }} {{ selected_consumer.last_name or '' }}</strong>
+         · {{ selected_consumer.email }} · {{ selected_consumer.phone }}</p>
+      {% if current_cart_items %}
+        <p><strong>Активная корзина покупателя</strong></p>
+        <p class="muted">Можно оформить заказ как есть или добавить новые позиции ниже.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Товар</th><th>Вариант</th><th>Количество</th><th>Цена</th></tr></thead>
+            <tbody>
+              {% for item in current_cart_items %}
+                <tr>
+                  <td>{{ item.product_name }}</td>
+                  <td>{{ item.sku }} · {{ item.size }} / {{ item.color }}</td>
+                  <td>{{ item.quantity }}</td>
+                  <td>{{ "%.2f"|format(item.price) }} ₽</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">Активной корзины нет — будет создана новая.</p>
+      {% endif %}
+    </div>
+
+    <h2 style="margin-top: 22px">Шаг 2. Позиции заказа</h2>
+    <form method="post" action="{{ url_for('checkout') }}" class="form-card">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="consumer_id" value="{{ selected_consumer.consumer_id }}">
+
+      <div id="items-container">
+        {% for variant_id, quantity in form_items %}
+          <div class="item-row form-row" style="align-items: end; gap: 10px; margin-bottom: 10px;">
+            <label style="flex: 2">Вариант товара
+              <select name="item_variant_id" {% if require_new_items %}required{% endif %}>
+                <option value="">— выберите —</option>
+                {% for variant in variants %}
+                  <option value="{{ variant.variant_id }}"
+                          {% if variant_id == variant.variant_id|string %}selected{% endif %}>
+                    {{ variant.product_name }} · {{ variant.sku }} · {{ variant.size }}/{{ variant.color }}
+                    · {{ "%.2f"|format(variant.price) }} ₽ · доступно {{ variant.available }}
+                  </option>
+                {% endfor %}
+              </select>
+            </label>
+            <label style="flex: 1">Количество
+              <input type="number" name="item_quantity" min="1" value="{{ quantity }}" {% if require_new_items %}required{% endif %}>
+            </label>
+            <button type="button" class="secondary" onclick="this.parentElement.remove()">Удалить</button>
+          </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="secondary" onclick="addItemRow()">+ Добавить позицию</button>
+
+      <div class="form-row">
+        <label>Служба доставки
+          <select name="delivery_service_id" required>
+            {% for service in services %}
+              <option value="{{ service.service_id }}"
+                      {% if request.form.get('delivery_service_id') == service.service_id|string %}selected{% endif %}>
+                {{ service.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Способ оплаты
+          <select name="payment_method">
+            {% for method in payment_methods %}
+              <option value="{{ method }}"
+                      {% if request.form.get('payment_method') == method %}selected{% endif %}>{{ method }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Адрес доставки
+        <input name="shipping_address" maxlength="500" required
+               value="{{ request.form.get('shipping_address', selected_consumer.saved_address or '') }}">
+      </label>
+      <button>Оформить заказ</button>
+    </form>
+
+    <template id="item-row-template">
+      <div class="item-row form-row" style="align-items: end; gap: 10px; margin-bottom: 10px;">
+        <label style="flex: 2">Вариант товара
+          <select name="item_variant_id" {% if require_new_items %}required{% endif %}>
+            <option value="">— выберите —</option>
+            {% for variant in variants %}
+              <option value="{{ variant.variant_id }}">
+                {{ variant.product_name }} · {{ variant.sku }} · {{ variant.size }}/{{ variant.color }}
+                · {{ "%.2f"|format(variant.price) }} ₽ · доступно {{ variant.available }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <label style="flex: 1">Количество
+          <input type="number" name="item_quantity" min="1" value="1" {% if require_new_items %}required{% endif %}>
+        </label>
+        <button type="button" class="secondary" onclick="this.parentElement.remove()">Удалить</button>
+      </div>
+    </template>
+
+    <script>
+      function addItemRow() {
+        const tpl = document.getElementById('item-row-template');
+        document.getElementById('items-container').appendChild(tpl.content.cloneNode(true));
+      }
+    </script>
+  {% else %}
+    <p class="muted" style="margin-top: 18px">Выберите покупателя, чтобы увидеть корзину и добавить позиции.</p>
+  {% endif %}
 </section>
 {% endblock %}
